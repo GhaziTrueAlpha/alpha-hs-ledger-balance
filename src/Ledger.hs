@@ -1,17 +1,42 @@
 module Ledger
   ( Amount(..)
+  , Posting(..)
+  , Txn(..)
+  , Diagnostic(..)
   , parseAmount
   , formatQty
   , formatAmount
+  , parseJournal
   ) where
 
-import Data.Char (isAlphaNum, isDigit, toUpper)
+import Data.Char (isAlphaNum, isDigit, isSpace, toUpper)
 
 data Amount = Amount
   { amtQty :: Integer
   , amtScale :: Int
   , amtCommodity :: String
   } deriving (Eq, Ord, Show)
+
+data Posting = Posting
+  { postAccount :: String
+  , postAmount :: Amount
+  } deriving (Eq, Show)
+
+data Txn = Txn
+  { txnLine :: Int
+  , txnDate :: String
+  , txnPayee :: String
+  , txnPostings :: [Posting]
+  } deriving (Eq, Show)
+
+data Diagnostic = Diagnostic
+  { diagLine :: Int
+  , diagSeverity :: String
+  , diagMessage :: String
+  } deriving (Eq, Show)
+
+trim :: String -> String
+trim = dropWhile isSpace . reverse . dropWhile isSpace . reverse
 
 validateCommodity :: String -> Either String String
 validateCommodity raw
@@ -56,3 +81,85 @@ formatQty qty scale
 
 formatAmount :: Amount -> String
 formatAmount (Amount q s c) = c ++ " " ++ formatQty q s
+
+validDate :: String -> Bool
+validDate s =
+  case splitOn '-' s of
+    [y, m, d] ->
+      length y == 4 && length m == 2 && length d == 2
+        && all isDigit (y ++ m ++ d)
+        && read m >= 1 && read m <= 12
+        && read d >= 1 && read d <= 31
+    _ -> False
+
+splitOn :: Char -> String -> [String]
+splitOn _ [] = [""]
+splitOn sep str =
+  let (chunk, rest) = break (== sep) str
+  in case rest of
+       [] -> [chunk]
+       (_:more) -> chunk : splitOn sep more
+
+validAccount :: String -> Bool
+validAccount acct =
+  not (null acct)
+    && length acct <= 80
+    && all (\c -> isAlphaNum c || elem c ":_-.") acct
+
+parsePosting :: String -> Either String Posting
+parsePosting cleaned =
+  case words cleaned of
+    (acct:rest) ->
+      if not (validAccount acct)
+        then Left ("invalid account name: " ++ acct)
+        else do
+          amt <- parseAmount (unwords rest)
+          Right (Posting acct amt)
+    [] -> Left "empty posting line"
+
+parseHeader :: String -> Either String (String, String)
+parseHeader cleaned =
+  case words cleaned of
+    [] -> Left "empty transaction header"
+    [date] -> Left ("transaction header needs a payee after " ++ date)
+    (date:rest) ->
+      if validDate date
+        then Right (date, unwords rest)
+        else Left ("invalid transaction date: " ++ date)
+
+stripLine :: String -> String
+stripLine raw =
+  let body = takeWhile (/= ';') raw
+      t = trim body
+  in if not (null t) && head t == '#' then "" else body
+
+isIndented :: String -> Bool
+isIndented raw = not (null raw) && isSpace (head raw)
+
+parseJournal :: String -> ([Txn], [Diagnostic])
+parseJournal content = go (zip [1..] (lines content)) Nothing [] []
+  where
+    go [] pending txns diags =
+      let (txns', diags', _) = flush pending txns diags
+      in (reverse txns', reverse diags')
+    go ((ln, raw):rest) pending txns diags
+      | null cleaned =
+          let (txns', diags', _) = flush pending txns diags
+          in go rest Nothing txns' diags'
+      | isIndented raw =
+          case pending of
+            Nothing -> go rest Nothing txns (Diagnostic ln "error" "posting without a transaction header" : diags)
+            Just (start, date, payee, ps) ->
+              case parsePosting cleaned of
+                Right p -> go rest (Just (start, date, payee, p : ps)) txns diags
+                Left msg -> go rest pending txns (Diagnostic ln "error" msg : diags)
+      | otherwise =
+          let (txns', diags', _) = flush pending txns diags
+          in case parseHeader cleaned of
+               Left msg -> go rest Nothing txns' (Diagnostic ln "error" msg : diags')
+               Right (date, payee) -> go rest (Just (ln, date, payee, [])) txns' diags'
+      where
+        cleaned = trim (stripLine raw)
+    flush Nothing txns diags = (txns, diags, Nothing)
+    flush (Just (start, date, payee, ps)) txns diags =
+      (Txn start date payee (reverse ps) : txns, diags, Nothing)

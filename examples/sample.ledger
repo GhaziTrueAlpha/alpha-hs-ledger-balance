@@ -1,0 +1,12 @@
+; December cashbook sample
+2026-12-01 Opening balance
+  Assets:Bank:Checking  USD 2400.00
+  Equity:Opening        USD -2400.00
+
+2026-12-03 Coffee beans
+  Expenses:Supplies     USD 42.75
+  Assets:Bank:Checking  USD -42.75
+
+2026-12-05 Invoice 1042
+  Assets:Bank:Checking  USD 900.00
+  Income:Consulting     USD -900.00
