@@ -3,3 +3,6 @@
 ## v0.2.0 — 2020-01-03
 - capture Parse dated journal headers, postings, and comment lines implementation notes in DEVLOG
 
+## v0.4.0 — 2020-09-22
+- outline Validate transaction balance, leg count, and zero postings implementation notes in DEVLOG
+
