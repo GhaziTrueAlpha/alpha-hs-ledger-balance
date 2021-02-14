@@ -7,9 +7,12 @@ module Ledger
   , formatQty
   , formatAmount
   , parseJournal
+  , validateJournal
   ) where
 
 import Data.Char (isAlphaNum, isDigit, isSpace, toUpper)
+import Data.List (foldl')
+import qualified Data.Map.Strict as M
 
 data Amount = Amount
   { amtQty :: Integer
@@ -81,6 +84,11 @@ formatQty qty scale
 
 formatAmount :: Amount -> String
 formatAmount (Amount q s c) = c ++ " " ++ formatQty q s
+
+combineQty :: (Integer, Int) -> (Integer, Int) -> (Integer, Int)
+combineQty (q1, s1) (q2, s2) =
+  let s = max s1 s2
+  in (q1 * 10 ^ (s - s1) + q2 * 10 ^ (s - s2), s)
 
 validDate :: String -> Bool
 validDate s =
@@ -163,3 +171,22 @@ parseJournal content = go (zip [1..] (lines content)) Nothing [] []
     flush Nothing txns diags = (txns, diags, Nothing)
     flush (Just (start, date, payee, ps)) txns diags =
       (Txn start date payee (reverse ps) : txns, diags, Nothing)
+
+validateJournal :: [Txn] -> [Diagnostic]
+validateJournal = concatMap checkTxn
+  where
+    checkTxn (Txn ln _ _ ps) =
+      let sums = foldl' addOne M.empty ps
+          addOne m (Posting _ (Amount q s c)) = M.insertWith combineQty c (q, s) m
+          legErr = [Diagnostic ln "error" "transaction needs at least two postings" | length ps < 2]
+          balErr =
+            [ Diagnostic ln "error" ("unbalanced " ++ c ++ " leg: " ++ formatQty q s)
+            | (c, (q, s)) <- M.toList sums
+            , q /= 0
+            ]
+          zeroWarn =
+            [ Diagnostic ln "warning" ("zero amount posting on " ++ postAccount p)
+            | p <- ps
+            , amtQty (postAmount p) == 0
+            ]
+      in legErr ++ balErr ++ zeroWarn

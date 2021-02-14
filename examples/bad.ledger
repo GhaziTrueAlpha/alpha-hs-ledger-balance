@@ -1,0 +1,15 @@
+2026-12-10 Typo in groceries
+  Expenses:Food  USD 18.20
+  Assets:Cash    USD -18.20
+
+2026-12-11 Unbalanced transfer
+  Assets:Bank:Checking  USD 150.00
+  Assets:Cash           USD -140.00
+
+2026-13-40 Impossible date
+  Expenses:Misc  USD 5.00
+  Assets:Cash    USD -5.00
+
+2026-12-12 Broken amount
+  Expenses:Food  USD 12.3.4
+  Assets:Cash    USD -12.34
