@@ -6,3 +6,6 @@
 ## v0.4.0 — 2020-09-22
 - outline Validate transaction balance, leg count, and zero postings implementation notes in DEVLOG
 
+## v0.6.0 — 2021-02-23
+- clarify Compute account trial balances and aligned text report implementation notes in DEVLOG
+
