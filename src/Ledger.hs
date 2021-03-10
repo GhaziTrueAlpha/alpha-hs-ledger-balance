@@ -8,6 +8,8 @@ module Ledger
   , formatAmount
   , parseJournal
   , validateJournal
+  , trialBalance
+  , renderTrialBalance
   ) where
 
 import Data.Char (isAlphaNum, isDigit, isSpace, toUpper)
@@ -37,6 +39,8 @@ data Diagnostic = Diagnostic
   , diagSeverity :: String
   , diagMessage :: String
   } deriving (Eq, Show)
+
+type Balances = M.Map String (M.Map String (Integer, Int))
 
 trim :: String -> String
 trim = dropWhile isSpace . reverse . dropWhile isSpace . reverse
@@ -190,3 +194,23 @@ validateJournal = concatMap checkTxn
             , amtQty (postAmount p) == 0
             ]
       in legErr ++ balErr ++ zeroWarn
+
+trialBalance :: [Txn] -> Balances
+trialBalance = foldl' addTxn M.empty
+  where
+    addTxn acc (Txn _ _ _ ps) = foldl' addPost acc ps
+    addPost acc (Posting acct (Amount q s c)) =
+      M.insertWith (M.unionWith combineQty) acct (M.singleton c (q, s)) acc
+
+renderTrialBalance :: Balances -> String
+renderTrialBalance bal =
+  let rows =
+        [ (acct, formatAmount (Amount q s c))
+        | (acct, cs) <- M.toList bal
+        , (c, (q, s)) <- M.toList cs
+        ]
+      width = maximum (0 : map (length . fst) rows)
+      body = [ acct ++ replicate (width - length acct) ' ' ++ "  " ++ amt | (acct, amt) <- rows ]
+  in if null rows
+       then "Trial balance\n  (no postings)\n"
+       else unlines ("Trial balance" : body) ++ show (length rows) ++ " account line(s)\n"
