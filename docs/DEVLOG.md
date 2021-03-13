@@ -9,3 +9,6 @@
 ## v0.6.0 — 2021-02-23
 - clarify Compute account trial balances and aligned text report implementation notes in DEVLOG
 
+## v0.8.0 — 2021-03-13
+- expand Add CLI journal runner with diagnostics and exit codes implementation notes in DEVLOG
+
