@@ -1,0 +1,86 @@
+module Main where
+
+import Control.Exception (IOException, try)
+import Data.List (isPrefixOf)
+import Ledger
+import System.Environment (getArgs)
+import System.Exit (ExitCode(..), exitWith)
+import System.IO (hPutStrLn, stderr)
+
+data Options = Options
+  { optFiles :: [FilePath]
+  , optHelp :: Bool
+  } deriving (Eq, Show)
+
+defaultOptions :: Options
+defaultOptions = Options [] False
+
+usage :: String
+usage = unlines
+  [ "ledger-audit - validate plain-text double-entry journals"
+  , ""
+  , "Usage: runghc src/Main.hs [OPTIONS] FILE..."
+  , ""
+  , "Options:"
+  , "  --help          show this help"
+  , ""
+  , "Exit codes: 0 clean, 1 validation failure, 2 usage or I/O error"
+  ]
+
+parseArgs :: [String] -> Either String Options
+parseArgs = go defaultOptions
+  where
+    go opts [] =
+      if optHelp opts
+        then Right opts
+        else if null (optFiles opts)
+          then Left "no journal files supplied"
+          else Right opts
+    go opts ("--help":rest) = go opts { optHelp = True } rest
+    go opts (arg:rest)
+      | "-" isPrefixOf arg = Left ("unknown option: " ++ arg)
+      | otherwise = go opts { optFiles = optFiles opts ++ [arg] } rest
+
+readJournalFile :: FilePath -> IO (Either String String)
+readJournalFile path = do
+  result <- try (readFile path) :: IO (Either IOException String)
+  pure $ case result of
+    Left err -> Left ("cannot read " ++ path ++ ": " ++ show err)
+    Right txt -> Right txt
+
+main :: IO ()
+main = do
+  args <- getArgs
+  case parseArgs args of
+    Left err -> do
+      hPutStrLn stderr ("error: " ++ err)
+      hPutStrLn stderr usage
+      exitWith (ExitFailure 2)
+    Right opts
+      | optHelp opts -> putStr usage
+      | otherwise -> do
+          loaded <- mapM (\fp -> fmap ((,) fp) (readJournalFile fp)) (optFiles opts)
+          case sequence loaded of
+            Left err -> do
+              hPutStrLn stderr ("error: " ++ err)
+              exitWith (ExitFailure 2)
+            Right files -> run opts files
+
+run :: Options -> [(FilePath, String)] -> IO ()
+run opts files = do
+  let results =
+        [ (fp, ts, ds ++ validateJournal ts)
+        | (fp, txt) <- files
+        , let (ts, ds) = parseJournal txt
+        ]
+      txns = concatMap (\(_, ts, _) -> ts) results
+      diagsWithFile = [ (fp, d) | (fp, _, ds) <- results, d <- ds ]
+      bal = trialBalance txns
+      hasErrors = any (\(_, d) -> diagSeverity d == "error") diagsWithFile
+  mapM_
+    (\(fp, d) ->
+      putStrLn (fp ++ ":" ++ show (diagLine d) ++ ": " ++ diagSeverity d ++ ": " ++ diagMessage d))
+    diagsWithFile
+  if null diagsWithFile then pure () else putStrLn ""
+  putStr (renderTrialBalance bal)
+  if hasErrors then exitWith (ExitFailure 1) else pure ()
