@@ -12,3 +12,6 @@
 ## v0.8.0 — 2021-03-13
 - expand Add CLI journal runner with diagnostics and exit codes implementation notes in DEVLOG
 
+## v0.10.0 — 2021-05-23
+- document Emit escaped JSON balance reports from the CLI implementation notes in DEVLOG
+
