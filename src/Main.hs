@@ -9,11 +9,12 @@ import System.IO (hPutStrLn, stderr)
 
 data Options = Options
   { optFiles :: [FilePath]
+  , optJson :: Bool
   , optHelp :: Bool
   } deriving (Eq, Show)
 
 defaultOptions :: Options
-defaultOptions = Options [] False
+defaultOptions = Options [] False False
 
 usage :: String
 usage = unlines
@@ -22,6 +23,7 @@ usage = unlines
   , "Usage: runghc src/Main.hs [OPTIONS] FILE..."
   , ""
   , "Options:"
+  , "  --json          emit a machine-readable JSON report"
   , "  --help          show this help"
   , ""
   , "Exit codes: 0 clean, 1 validation failure, 2 usage or I/O error"
@@ -37,6 +39,7 @@ parseArgs = go defaultOptions
           then Left "no journal files supplied"
           else Right opts
     go opts ("--help":rest) = go opts { optHelp = True } rest
+    go opts ("--json":rest) = go opts { optJson = True } rest
     go opts (arg:rest)
       | "-" isPrefixOf arg = Left ("unknown option: " ++ arg)
       | otherwise = go opts { optFiles = optFiles opts ++ [arg] } rest
@@ -77,10 +80,13 @@ run opts files = do
       diagsWithFile = [ (fp, d) | (fp, _, ds) <- results, d <- ds ]
       bal = trialBalance txns
       hasErrors = any (\(_, d) -> diagSeverity d == "error") diagsWithFile
-  mapM_
-    (\(fp, d) ->
-      putStrLn (fp ++ ":" ++ show (diagLine d) ++ ": " ++ diagSeverity d ++ ": " ++ diagMessage d))
-    diagsWithFile
-  if null diagsWithFile then pure () else putStrLn ""
-  putStr (renderTrialBalance bal)
+  if optJson opts
+    then putStrLn (renderJson txns diagsWithFile bal)
+    else do
+      mapM_
+        (\(fp, d) ->
+          putStrLn (fp ++ ":" ++ show (diagLine d) ++ ": " ++ diagSeverity d ++ ": " ++ diagMessage d))
+        diagsWithFile
+      if null diagsWithFile then pure () else putStrLn ""
+      putStr (renderTrialBalance bal)
   if hasErrors then exitWith (ExitFailure 1) else pure ()

@@ -10,11 +10,13 @@ module Ledger
   , validateJournal
   , trialBalance
   , renderTrialBalance
+  , renderJson
   ) where
 
 import Data.Char (isAlphaNum, isDigit, isSpace, toUpper)
-import Data.List (foldl')
+import Data.List (foldl', intercalate)
 import qualified Data.Map.Strict as M
+import Text.Printf (printf)
 
 data Amount = Amount
   { amtQty :: Integer
@@ -214,3 +216,41 @@ renderTrialBalance bal =
   in if null rows
        then "Trial balance\n  (no postings)\n"
        else unlines ("Trial balance" : body) ++ show (length rows) ++ " account line(s)\n"
+
+jsonString :: String -> String
+jsonString s = "\"" ++ concatMap esc s ++ "\""
+  where
+    esc '"' = "\\\""
+    esc '\\' = "\\\\"
+    esc '\n' = "\\n"
+    esc '\r' = "\\r"
+    esc '\t' = "\\t"
+    esc c
+      | fromEnum c < 32 = printf "\\u%04x" (fromEnum c)
+      | otherwise = [c]
+
+renderJson :: [Txn] -> [(String, Diagnostic)] -> Balances -> String
+renderJson txns diags bal =
+  let ok = not (any (\(_, d) -> diagSeverity d == "error") diags)
+      diagObjs =
+        [ "    {\"file\":" ++ jsonString fp
+            ++ ",\"line\":" ++ show (diagLine d)
+            ++ ",\"severity\":" ++ jsonString (diagSeverity d)
+            ++ ",\"message\":" ++ jsonString (diagMessage d) ++ "}"
+        | (fp, d) <- diags
+        ]
+      balObjs =
+        [ "    {\"account\":" ++ jsonString acct
+            ++ ",\"commodity\":" ++ jsonString c
+            ++ ",\"amount\":" ++ jsonString (formatQty q s) ++ "}"
+        | (acct, cs) <- M.toList bal
+        , (c, (q, s)) <- M.toList cs
+        ]
+      section name items =
+        "  " ++ jsonString name ++ ": ["
+          ++ (if null items then "" else "\n" ++ intercalate ",\n" items ++ "\n  ")
+          ++ "]"
+  in "{\n  \"ok\": " ++ (if ok then "true" else "false") ++ ",\n"
+       ++ "  \"transactions\": " ++ show (length txns) ++ ",\n"
+       ++ section "diagnostics" diagObjs ++ ",\n"
+       ++ section "balances" balObjs ++ "\n}"
