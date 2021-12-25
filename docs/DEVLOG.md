@@ -15,3 +15,6 @@
 ## v0.10.0 — 2021-05-23
 - document Emit escaped JSON balance reports from the CLI implementation notes in DEVLOG
 
+## v0.12.0 — 2021-12-25
+- review Add account-depth rollups and CLI depth option implementation notes in DEVLOG
+
