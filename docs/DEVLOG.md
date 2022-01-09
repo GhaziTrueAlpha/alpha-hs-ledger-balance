@@ -18,3 +18,6 @@
 ## v0.12.0 — 2021-12-25
 - review Add account-depth rollups and CLI depth option implementation notes in DEVLOG
 
+## v0.13.0 — 2022-01-09
+- refine Add account-depth rollups and CLI depth option implementation notes in DEVLOG
+
