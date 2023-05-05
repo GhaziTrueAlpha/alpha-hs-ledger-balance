@@ -1,6 +1,7 @@
 module Main where
 
 import Control.Exception (IOException, try)
+import Data.Char (isDigit)
 import Data.List (isPrefixOf)
 import Ledger
 import System.Environment (getArgs)
@@ -10,11 +11,12 @@ import System.IO (hPutStrLn, stderr)
 data Options = Options
   { optFiles :: [FilePath]
   , optJson :: Bool
+  , optDepth :: Int
   , optHelp :: Bool
   } deriving (Eq, Show)
 
 defaultOptions :: Options
-defaultOptions = Options [] False False
+defaultOptions = Options [] False 0 False
 
 usage :: String
 usage = unlines
@@ -24,10 +26,17 @@ usage = unlines
   , ""
   , "Options:"
   , "  --json          emit a machine-readable JSON report"
+  , "  --depth N       roll accounts up to N colon-separated segments"
   , "  --help          show this help"
   , ""
   , "Exit codes: 0 clean, 1 validation failure, 2 usage or I/O error"
   ]
+
+parseDepth :: String -> Either String Int
+parseDepth raw =
+  case reads raw of
+    [(n, "")] | n >= 1 -> Right n
+    _ -> Left "--depth expects a positive integer"
 
 parseArgs :: [String] -> Either String Options
 parseArgs = go defaultOptions
@@ -40,6 +49,11 @@ parseArgs = go defaultOptions
           else Right opts
     go opts ("--help":rest) = go opts { optHelp = True } rest
     go opts ("--json":rest) = go opts { optJson = True } rest
+    go opts ("--depth":[]) = Left "--depth requires a value"
+    go opts ("--depth":v:rest) =
+      case parseDepth v of
+        Left err -> Left err
+        Right d -> go opts { optDepth = d } rest
     go opts (arg:rest)
       | "-" isPrefixOf arg = Left ("unknown option: " ++ arg)
       | otherwise = go opts { optFiles = optFiles opts ++ [arg] } rest
@@ -81,12 +95,12 @@ run opts files = do
       bal = trialBalance txns
       hasErrors = any (\(_, d) -> diagSeverity d == "error") diagsWithFile
   if optJson opts
-    then putStrLn (renderJson txns diagsWithFile bal)
+    then putStrLn (renderJson (optDepth opts) txns diagsWithFile bal)
     else do
       mapM_
         (\(fp, d) ->
           putStrLn (fp ++ ":" ++ show (diagLine d) ++ ": " ++ diagSeverity d ++ ": " ++ diagMessage d))
         diagsWithFile
       if null diagsWithFile then pure () else putStrLn ""
-      putStr (renderTrialBalance bal)
+      putStr (renderTrialBalance (optDepth opts) bal)
   if hasErrors then exitWith (ExitFailure 1) else pure ()

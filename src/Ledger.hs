@@ -9,6 +9,8 @@ module Ledger
   , parseJournal
   , validateJournal
   , trialBalance
+  , rollupAccount
+  , rollupBalances
   , renderTrialBalance
   , renderJson
   ) where
@@ -204,18 +206,33 @@ trialBalance = foldl' addTxn M.empty
     addPost acc (Posting acct (Amount q s c)) =
       M.insertWith (M.unionWith combineQty) acct (M.singleton c (q, s)) acc
 
-renderTrialBalance :: Balances -> String
-renderTrialBalance bal =
-  let rows =
+rollupAccount :: Int -> String -> String
+rollupAccount depth acct
+  | depth <= 0 = acct
+  | otherwise = intercalate ":" (take depth (splitOn ':' acct))
+
+rollupBalances :: Int -> Balances -> Balances
+rollupBalances depth bal
+  | depth <= 0 = bal
+  | otherwise = M.foldlWithKey' addAccount M.empty bal
+  where
+    addAccount acc acct cs =
+      M.insertWith (M.unionWith combineQty) (rollupAccount depth acct) cs acc
+
+renderTrialBalance :: Int -> Balances -> String
+renderTrialBalance depth bal =
+  let rolled = rollupBalances depth bal
+      rows =
         [ (acct, formatAmount (Amount q s c))
-        | (acct, cs) <- M.toList bal
+        | (acct, cs) <- M.toList rolled
         , (c, (q, s)) <- M.toList cs
         ]
       width = maximum (0 : map (length . fst) rows)
+      title = if depth > 0 then "Trial balance (rollup depth " ++ show depth ++ ")" else "Trial balance"
       body = [ acct ++ replicate (width - length acct) ' ' ++ "  " ++ amt | (acct, amt) <- rows ]
   in if null rows
-       then "Trial balance\n  (no postings)\n"
-       else unlines ("Trial balance" : body) ++ show (length rows) ++ " account line(s)\n"
+       then title ++ "\n  (no postings)\n"
+       else unlines (title : body) ++ show (length rows) ++ " account line(s)\n"
 
 jsonString :: String -> String
 jsonString s = "\"" ++ concatMap esc s ++ "\""
@@ -229,9 +246,10 @@ jsonString s = "\"" ++ concatMap esc s ++ "\""
       | fromEnum c < 32 = printf "\\u%04x" (fromEnum c)
       | otherwise = [c]
 
-renderJson :: [Txn] -> [(String, Diagnostic)] -> Balances -> String
-renderJson txns diags bal =
-  let ok = not (any (\(_, d) -> diagSeverity d == "error") diags)
+renderJson :: Int -> [Txn] -> [(String, Diagnostic)] -> Balances -> String
+renderJson depth txns diags bal =
+  let rolled = rollupBalances depth bal
+      ok = not (any (\(_, d) -> diagSeverity d == "error") diags)
       diagObjs =
         [ "    {\"file\":" ++ jsonString fp
             ++ ",\"line\":" ++ show (diagLine d)
@@ -243,7 +261,7 @@ renderJson txns diags bal =
         [ "    {\"account\":" ++ jsonString acct
             ++ ",\"commodity\":" ++ jsonString c
             ++ ",\"amount\":" ++ jsonString (formatQty q s) ++ "}"
-        | (acct, cs) <- M.toList bal
+        | (acct, cs) <- M.toList rolled
         , (c, (q, s)) <- M.toList cs
         ]
       section name items =
