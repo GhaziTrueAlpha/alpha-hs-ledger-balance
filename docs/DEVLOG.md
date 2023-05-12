@@ -21,3 +21,6 @@
 ## v0.13.0 — 2022-01-09
 - refine Add account-depth rollups and CLI depth option implementation notes in DEVLOG
 
+## v0.15.0 — 2023-05-12
+- refine Wire strict CI mode so warnings fail validation implementation notes in DEVLOG
+
