@@ -1,7 +1,6 @@
 module Main where
 
 import Control.Exception (IOException, try)
-import Data.Char (isDigit)
 import Data.List (isPrefixOf)
 import Ledger
 import System.Environment (getArgs)
@@ -11,12 +10,13 @@ import System.IO (hPutStrLn, stderr)
 data Options = Options
   { optFiles :: [FilePath]
   , optJson :: Bool
+  , optStrict :: Bool
   , optDepth :: Int
   , optHelp :: Bool
   } deriving (Eq, Show)
 
 defaultOptions :: Options
-defaultOptions = Options [] False 0 False
+defaultOptions = Options [] False False 0 False
 
 usage :: String
 usage = unlines
@@ -26,10 +26,11 @@ usage = unlines
   , ""
   , "Options:"
   , "  --json          emit a machine-readable JSON report"
+  , "  --strict        fail when warnings are present"
   , "  --depth N       roll accounts up to N colon-separated segments"
   , "  --help          show this help"
   , ""
-  , "Exit codes: 0 clean, 1 validation failure, 2 usage or I/O error"
+  , "Exit codes: 0 clean, 1 validation or strict warning failure, 2 usage or I/O error"
   ]
 
 parseDepth :: String -> Either String Int
@@ -49,6 +50,7 @@ parseArgs = go defaultOptions
           else Right opts
     go opts ("--help":rest) = go opts { optHelp = True } rest
     go opts ("--json":rest) = go opts { optJson = True } rest
+    go opts ("--strict":rest) = go opts { optStrict = True } rest
     go opts ("--depth":[]) = Left "--depth requires a value"
     go opts ("--depth":v:rest) =
       case parseDepth v of
@@ -94,6 +96,8 @@ run opts files = do
       diagsWithFile = [ (fp, d) | (fp, _, ds) <- results, d <- ds ]
       bal = trialBalance txns
       hasErrors = any (\(_, d) -> diagSeverity d == "error") diagsWithFile
+      hasWarnings = any (\(_, d) -> diagSeverity d == "warning") diagsWithFile
+      failed = hasErrors || (optStrict opts && hasWarnings)
   if optJson opts
     then putStrLn (renderJson (optDepth opts) txns diagsWithFile bal)
     else do
@@ -103,4 +107,7 @@ run opts files = do
         diagsWithFile
       if null diagsWithFile then pure () else putStrLn ""
       putStr (renderTrialBalance (optDepth opts) bal)
-  if hasErrors then exitWith (ExitFailure 1) else pure ()
+      if optStrict opts && hasWarnings && not hasErrors
+        then putStrLn "strict mode: warnings treated as failures"
+        else pure ()
+  if failed then exitWith (ExitFailure 1) else pure ()
