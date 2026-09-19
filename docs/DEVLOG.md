@@ -24,3 +24,6 @@
 ## v0.15.0 — 2023-05-12
 - refine Wire strict CI mode so warnings fail validation implementation notes in DEVLOG
 
+## v0.18.0 — 2026-09-19
+- tighten Harden journal dates with leap-year and month-length checks implementation notes in DEVLOG
+
