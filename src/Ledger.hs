@@ -101,12 +101,23 @@ combineQty (q1, s1) (q2, s2) =
 validDate :: String -> Bool
 validDate s =
   case splitOn '-' s of
-    [y, m, d] ->
-      length y == 4 && length m == 2 && length d == 2
-        && all isDigit (y ++ m ++ d)
-        && read m >= 1 && read m <= 12
-        && read d >= 1 && read d <= 31
+    [yS, mS, dS]
+      | length yS == 4 && length mS == 2 && length dS == 2 && all isDigit (yS ++ mS ++ dS) ->
+          let y = read yS
+              m = read mS
+              d = read dS
+          in m >= 1 && m <= 12 && d >= 1 && d <= daysInMonth y m
     _ -> False
+
+daysInMonth :: Int -> Int -> Int
+daysInMonth y m
+  | elem m [1, 3, 5, 7, 8, 10, 12] = 31
+  | elem m [4, 6, 9, 11] = 30
+  | m == 2 = if isLeapYear y then 29 else 28
+  | otherwise = 0
+
+isLeapYear :: Int -> Bool
+isLeapYear y = mod y 400 == 0 || (mod y 4 == 0 && mod y 100 /= 0)
 
 splitOn :: Char -> String -> [String]
 splitOn _ [] = [""]

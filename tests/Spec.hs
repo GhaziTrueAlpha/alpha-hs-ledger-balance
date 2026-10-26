@@ -27,6 +27,13 @@ main = do
   let invalidMonth = "2026-13-01 Bad month\n  Assets:Cash  USD 10\n  Income:Pay  USD -10\n"
   assertEq "invalid month rejected" 0 (length (fst (parseJournal invalidMonth)))
 
+  let leapBad = "2025-02-29 Not a leap year\n  Assets:Cash  USD 10\n  Income:Pay  USD -10\n"
+  assertEq "leap day rejected" 0 (length (fst (parseJournal leapBad)))
+  let leapOk = "2024-02-29 Leap day\n  Assets:Cash  USD 10\n  Income:Pay  USD -10\n"
+  assertEq "leap day accepted" 1 (length (fst (parseJournal leapOk)))
+  let aprilBad = "2026-04-31 Too long\n  Assets:Cash  USD 10\n  Income:Pay  USD -10\n"
+  assertEq "april 31 rejected" 0 (length (fst (parseJournal aprilBad)))
+
   let bad = "2026-01-02 Drift\n  Assets:Cash  USD 10\n  Income:Pay  USD -9\n"
       (badTxns, _) = parseJournal bad
       badDiags = validateJournal badTxns
