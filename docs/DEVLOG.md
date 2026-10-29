@@ -27,3 +27,6 @@
 ## v0.18.0 — 2026-09-19
 - tighten Harden journal dates with leap-year and month-length checks implementation notes in DEVLOG
 
+## v0.20.0 — 2026-10-29
+- prepare Bound decimal scales and reject malformed depth arguments implementation notes in DEVLOG
+
