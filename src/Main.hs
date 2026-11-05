@@ -1,6 +1,7 @@
 module Main where
 
 import Control.Exception (IOException, try)
+import Data.Char (isDigit)
 import Data.List (isPrefixOf)
 import Ledger
 import System.Environment (getArgs)
@@ -27,17 +28,21 @@ usage = unlines
   , "Options:"
   , "  --json          emit a machine-readable JSON report"
   , "  --strict        fail when warnings are present"
-  , "  --depth N       roll accounts up to N colon-separated segments"
+  , "  --depth N       roll accounts up to N colon-separated segments (1-9)"
   , "  --help          show this help"
   , ""
   , "Exit codes: 0 clean, 1 validation or strict warning failure, 2 usage or I/O error"
   ]
 
 parseDepth :: String -> Either String Int
-parseDepth raw =
-  case reads raw of
-    [(n, "")] | n >= 1 -> Right n
-    _ -> Left "--depth expects a positive integer"
+parseDepth raw
+  | null raw || length raw > 2 || not (all isDigit raw) =
+      Left "--depth expects an integer between 1 and 9"
+  | otherwise =
+      let n = read raw
+      in if n >= 1 && n <= 9
+           then Right n
+           else Left "--depth expects an integer between 1 and 9"
 
 parseArgs :: [String] -> Either String Options
 parseArgs = go defaultOptions
@@ -57,6 +62,10 @@ parseArgs = go defaultOptions
         Left err -> Left err
         Right d -> go opts { optDepth = d } rest
     go opts (arg:rest)
+      | "--depth=" isPrefixOf arg =
+          case parseDepth (drop 8 arg) of
+            Left err -> Left err
+            Right d -> go opts { optDepth = d } rest
       | "-" isPrefixOf arg = Left ("unknown option: " ++ arg)
       | otherwise = go opts { optFiles = optFiles opts ++ [arg] } rest
 

@@ -12,11 +12,22 @@ assertEq label expected actual =
     putStrLn ("FAIL " ++ label ++ ": expected " ++ show expected ++ ", got " ++ show actual)
     exitFailure
 
+assertLeft :: Show a => String -> Either String a -> IO ()
+assertLeft label value =
+  case value of
+    Left _ -> pure ()
+    Right x -> do
+      putStrLn ("FAIL " ++ label ++ ": expected Left, got " ++ show x)
+      exitFailure
+
 main :: IO ()
 main = do
   assertEq "parseAmount decimal" (Right (Amount 12050 2 "USD")) (parseAmount "usd 120.50")
   assertEq "parseAmount negative" (Right (Amount (-5) 2 "USD")) (parseAmount "USD -0.05")
   assertEq "formatAmount" "USD -0.05" (formatAmount (Amount (-5) 2 "USD"))
+  assertLeft "rejects empty fraction" (parseAmount "USD 12.")
+  assertLeft "rejects more than 8 decimals" (parseAmount "USD 1.123456789")
+  assertLeft "rejects bad commodity" (parseAmount "US$ 12.00")
 
   let clean = "2026-02-28 Coffee\n  Expenses:Food  USD 4.50\n  Assets:Cash  USD -4.50\n"
       (txns, parseDiags) = parseJournal clean

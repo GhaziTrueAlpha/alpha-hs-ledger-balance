@@ -67,7 +67,9 @@ parseQty raw =
            else Left ("invalid amount: " ++ raw)
        (whole, '.':frac) ->
          if not (null whole) && all isDigit whole && not (null frac) && all isDigit frac
-           then Right (sign * read (whole ++ frac), length frac)
+           then if length frac > 8
+             then Left ("amount supports at most 8 decimal places: " ++ raw)
+             else Right (sign * read (whole ++ frac), length frac)
            else Left ("invalid amount: " ++ raw)
        _ -> Left ("invalid amount: " ++ raw)
 
