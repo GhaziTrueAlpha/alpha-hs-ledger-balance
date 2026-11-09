@@ -30,3 +30,6 @@
 ## v0.20.0 — 2026-10-29
 - prepare Bound decimal scales and reject malformed depth arguments implementation notes in DEVLOG
 
+## v0.22.0 — 2026-11-09
+- review Finalize mixed-commodity diagnostics and strict help contract implementation notes in DEVLOG
+
