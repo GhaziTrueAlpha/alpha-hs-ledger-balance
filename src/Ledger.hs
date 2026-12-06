@@ -210,7 +210,11 @@ validateJournal = concatMap checkTxn
             | p <- ps
             , amtQty (postAmount p) == 0
             ]
-      in legErr ++ balErr ++ zeroWarn
+          mixedWarn =
+            [ Diagnostic ln "warning" "mixed commodities: each commodity must balance on its own"
+            | M.size sums > 1
+            ]
+      in legErr ++ balErr ++ zeroWarn ++ mixedWarn
 
 trialBalance :: [Txn] -> Balances
 trialBalance = foldl' addTxn M.empty

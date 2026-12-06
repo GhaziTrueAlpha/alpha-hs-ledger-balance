@@ -50,6 +50,18 @@ main = do
       badDiags = validateJournal badTxns
   assertEq "unbalanced detected" 1 (length [d | d <- badDiags, diagSeverity d == "error"])
 
+  let mixed = unlines
+        [ "2026-01-04 FX"
+        , "  Assets:USD  USD 10"
+        , "  Assets:EUR  EUR -10"
+        , "  Equity:Opening  USD -10"
+        , "  Equity:Opening  EUR 10"
+        ]
+      (mixedTxns, _) = parseJournal mixed
+      mixedDiags = validateJournal mixedTxns
+  assertEq "mixed commodity warning" 1 (length [d | d <- mixedDiags, diagSeverity d == "warning"])
+  assertEq "mixed commodity balanced" 0 (length [d | d <- mixedDiags, diagSeverity d == "error"])
+
   let sample = unlines
         [ "2026-01-01 Opening"
         , "  Assets:Bank:Checking  USD 100.00"
